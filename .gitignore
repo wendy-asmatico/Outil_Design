@@ -1,0 +1,12 @@
+cat > .gitignore <<'EOF'
+node_modules/
+dist/
+.env
+.env.local
+.dev.vars
+test-ia/croquis/*
+!test-ia/croquis/.gitkeep
+test-ia/resultats/
+.DS_Store
+EOF
+
