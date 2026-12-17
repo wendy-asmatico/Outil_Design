@@ -12,7 +12,8 @@
     "test:ia": "node test-ia/compare.mjs",
     "test:ia:simulation": "node test-ia/compare.mjs --simuler",
     "test:repli": "node test-ia/test-repli.mjs",
-    "test:ia:nettoyer": "node test-ia/nettoyer.mjs"
+    "test:ia:nettoyer": "node test-ia/nettoyer.mjs",
+    "gemini:modeles": "node test-ia/modeles-gemini.mjs"
   },
   "engines": {
     "node": ">=18"
