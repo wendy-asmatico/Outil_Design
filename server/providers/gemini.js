@@ -1,5 +1,7 @@
 // Connecteur Gemini (Google) — appel direct à l'API REST, sans SDK.
 
+import { erreurHttp, erreurReseau } from './erreurs.js';
+
 const base = (model) => `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
 /** Même signature que appelerClaude. */
@@ -14,12 +16,9 @@ export async function appelerGemini({ apiKey, model, imageBase64, mimeType, prom
     headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
     body: JSON.stringify({ contents, generationConfig: { maxOutputTokens: maxTokens } }),
     signal,
-  }).catch((e) => {
-    if (e.name === 'TimeoutError' || e.name === 'AbortError') throw new Error('Gemini : délai dépassé');
-    throw new Error(`Gemini : connexion impossible (${e.cause?.code || e.message})`);
-  });
+  }).catch((e) => { throw erreurReseau('Gemini', e); });
   const data = await rep.json().catch(() => ({}));
-  if (!rep.ok) throw new Error(`Gemini ${rep.status} : ${data?.error?.message || rep.statusText}`);
+  if (!rep.ok) throw erreurHttp('Gemini', rep.status, data?.error?.message || rep.statusText, JSON.stringify(data?.error?.details || ''));
   const cand = data.candidates?.[0];
   const texte = (cand?.content?.parts || []).map((p) => p.text || '').join('');
   const u = data.usageMetadata || {};

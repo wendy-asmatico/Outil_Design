@@ -5,7 +5,8 @@
 //
 // Exemples :
 //   npm run test:ia
-//   npm run test:ia -- --modeles gemini-flash,claude-haiku --styles tous
+//   npm run test:ia -- --modeles gemini-flash,openrouter-gemma --styles tous
+//   npm run test:ia -- --modeles gratuit        (Gemini, puis OpenRouter si le quota est atteint)
 //   npm run test:ia -- --palette "#1f3a5f,#f2b134" --brief "site d'une boulangerie"
 //   npm run test:ia:simulation        (sans clé d'API, pour vérifier que tout fonctionne)
 
@@ -14,7 +15,8 @@ import { join, dirname, extname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { construirePrompt, STYLES } from '../src/utils/prompts.js';
 import { nettoyerHtml } from '../src/utils/sanitize.js';
-import { MODELES, genererMaquette, cleDisponible } from '../server/providers/index.js';
+import { MODELES, CHAINES, generer, cleDisponible, nomDe } from '../server/providers/index.js';
+import { nettoyerResultats } from './nettoyer.mjs';
 
 const ICI = dirname(fileURLToPath(import.meta.url));
 const RACINE = join(ICI, '..');
@@ -23,7 +25,7 @@ const RACINE = join(ICI, '..');
 const args = process.argv.slice(2);
 const opt = (nom, def) => { const i = args.indexOf(`--${nom}`); return i >= 0 && args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : def; };
 const SIMULER = args.includes('--simuler');
-const modelesDemandes = opt('modeles', 'gemini-flash,claude-haiku,claude-sonnet').split(',').map((s) => s.trim()).filter(Boolean);
+const modelesDemandes = opt('modeles', 'gemini-flash,openrouter-gemma').split(',').map((s) => s.trim()).filter(Boolean);
 const stylesOpt = opt('styles', 'classique');
 const styles = stylesOpt === 'tous' ? Object.keys(STYLES) : stylesOpt.split(',').map((s) => s.trim());
 const palette = opt('palette', '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -42,7 +44,7 @@ if (existsSync(fichierEnv)) {
 
 // ---------- vérifications ----------
 for (const s of styles) if (!STYLES[s]) sortir(`Style inconnu : "${s}". Styles possibles : ${Object.keys(STYLES).join(', ')}, tous`);
-for (const m of modelesDemandes) if (!MODELES[m]) sortir(`Modèle inconnu : "${m}". Modèles possibles : ${Object.keys(MODELES).join(', ')}`);
+for (const m of modelesDemandes) if (!MODELES[m] && !CHAINES[m]) sortir(`Modèle inconnu : "${m}". Possibles : ${[...Object.keys(MODELES), ...Object.keys(CHAINES)].join(', ')}`);
 const modeles = modelesDemandes.filter((m) => SIMULER || cleDisponible(m, env));
 const ignores = modelesDemandes.filter((m) => !modeles.includes(m));
 if (ignores.length) console.warn(`⚠ Clé manquante, modèles ignorés : ${ignores.join(', ')} (voir .env.example)`);
@@ -75,11 +77,14 @@ function simulation(id, style) {
 <body class="font-sans"><header class="flex justify-between p-6" style="background:hsl(${teinte} 60% 25%);color:#fff"><b>Maquette simulée</b><nav class="space-x-6"><a>Accueil</a><a>Services</a><a>Contact</a></nav></header>
 <section class="grid grid-cols-2 gap-8 p-16"><div><h1 class="text-5xl font-bold mb-4">Style ${STYLES[style].nom}</h1><p class="text-lg text-gray-600">Page de test générée sans appel d'IA, pour vérifier le script et la page de notation.</p></div>
 <div style="height:280px;background:linear-gradient(135deg,hsl(${teinte} 70% 60%),hsl(${(teinte + 60) % 360} 70% 50%))" class="rounded-xl"></div></section></body></html>`;
-  return { texte: html, tokensEntree: 2400 + Math.round(Math.random() * 300), tokensSortie: 4000 + Math.round(Math.random() * 4000), tronque: false, ms: 8000 + Math.round(Math.random() * 30000), cout: 0 };
+  const reel = CHAINES[id] ? CHAINES[id][0] : id;
+  return { texte: html, tokensEntree: 2400 + Math.round(Math.random() * 300), tokensSortie: 4000 + Math.round(Math.random() * 4000), tronque: false, ms: 8000 + Math.round(Math.random() * 30000), cout: 0, modele: reel, nomModele: nomDe(reel) };
 }
 
 // ---------- exécution ----------
-const stamp = new Date().toLocaleString('sv-SE').replace(' ', '_').replace(/:/g, 'h').slice(0, 16);
+const [jour, heure] = new Date().toLocaleString('sv-SE').split(' ');
+const [hh, mm, ss] = heure.split(':');
+const stamp = `${jour}_${hh}h${mm}m${ss}s`; // ex. 2026-12-17_10h51m23s
 const SORTIE = join(ICI, 'resultats', stamp + (SIMULER ? '_simulation' : ''));
 mkdirSync(join(SORTIE, 'pages'), { recursive: true });
 mkdirSync(join(SORTIE, 'croquis'), { recursive: true });
@@ -104,15 +109,18 @@ for (const [ci, fichier] of liste.entries()) {
     process.stdout.write(`• ${fichier} — ${STYLES[style].nom} … `);
     const reps = await Promise.allSettled(ordre.map((id) => SIMULER
       ? Promise.resolve(simulation(id, style))
-      : genererMaquette(id, { env, imageBase64: image.base64, mimeType: image.mimeType, prompt, signal: AbortSignal.timeout(240000) })));
+      : generer(id, { env, imageBase64: image.base64, mimeType: image.mimeType, prompt, signal: AbortSignal.timeout(240000) },
+          { onRepli: (m, e) => process.stdout.write(`\n    ↪ ${nomDe(m)} indisponible (${e.message.slice(0, 90)}), bascule… `) })));
     reps.forEach((r, i) => {
       const id = ordre[i], lettre = LETTRES[i];
       const page = `pages/${nomCroquis}-${style}-${lettre}.html`;
-      const base = { croquis: nomCroquis, fichier, style, lettre, modele: id, nomModele: MODELES[id].nom, page };
+      const base = { croquis: nomCroquis, fichier, style, lettre, demande: id, modele: id, nomModele: nomDe(id), page };
       if (r.status === 'fulfilled') {
         const html = nettoyerHtml(r.value.texte, palette);
         writeFileSync(join(SORTIE, page), html || '<p>Réponse sans HTML exploitable.</p>');
-        resultats.push({ ...base, ok: !!html, ms: r.value.ms, tokensEntree: r.value.tokensEntree, tokensSortie: r.value.tokensSortie, cout: r.value.cout, tronque: r.value.tronque });
+        const v = r.value;
+        const nomReel = (v.nomModele || base.nomModele) + (v.modeleReel && v.modele === 'openrouter-auto' ? ` → ${v.modeleReel}` : '');
+        resultats.push({ ...base, modele: v.modele || id, nomModele: nomReel, replis: v.replis || [], ok: !!html, ms: v.ms, tokensEntree: v.tokensEntree, tokensSortie: v.tokensSortie, cout: v.cout, tronque: v.tronque });
       } else {
         writeFileSync(join(SORTIE, page), `<p style="font:16px sans-serif;padding:2rem;color:#b3261e">Échec : ${String(r.reason?.message || r.reason).replace(/</g, '&lt;')}</p>`);
         resultats.push({ ...base, ok: false, erreur: String(r.reason?.message || r.reason) });
@@ -120,18 +128,19 @@ for (const [ci, fichier] of liste.entries()) {
     });
     const ok = reps.filter((r) => r.status === 'fulfilled').length;
     console.log(`${ok}/${reps.length} ok`);
-    reps.forEach((r, i) => r.status === 'rejected' && console.log(`    ✗ ${MODELES[ordre[i]].nom} : ${r.reason?.message || r.reason}`));
+    reps.forEach((r, i) => r.status === 'rejected' && console.log(`    ✗ ${nomDe(ordre[i])} : ${r.reason?.message || r.reason}`));
   }
 }
 
 // ---------- bilan console ----------
 console.log('\nBilan par modèle (coûts estimés à partir des tokens et des prix de server/providers/index.js) :');
-const lignes = modeles.map((id) => {
-  const r = resultats.filter((x) => x.modele === id);
+const nomsReels = [...new Set(resultats.map((x) => x.nomModele))];
+const lignes = nomsReels.map((nom) => {
+  const r = resultats.filter((x) => x.nomModele === nom);
   const okk = r.filter((x) => x.ok);
   const moy = (k) => okk.length ? okk.reduce((s, x) => s + x[k], 0) / okk.length : 0;
   return {
-    'Modèle': MODELES[id].nom,
+    'Modèle': nom,
     'Réussites': `${okk.length}/${r.length}`,
     'Temps moyen': `${(moy('ms') / 1000).toFixed(1)} s`,
     'Coût / maquette': SIMULER ? '—' : `${moy('cout').toFixed(4)} $`,
@@ -139,10 +148,14 @@ const lignes = modeles.map((id) => {
     'Tronquées': r.filter((x) => x.tronque).length,
   };
 });
+const nbReplis = resultats.filter((x) => x.replis?.length).length;
+if (nbReplis) console.log(`↪ ${nbReplis} maquette(s) générée(s) après bascule vers une IA de secours.`);
 console.table(lignes);
 
 writeFileSync(join(SORTIE, 'resultats.json'), JSON.stringify({ date: stamp, simulation: SIMULER, palette, brief, styles, modeles, resultats }, null, 2));
 writeFileSync(join(SORTIE, 'comparaison.html'), pageComparaison({ id: stamp, simulation: SIMULER, styles, resultats, avecImages: !!croquis.length }));
+const anciens = nettoyerResultats(10); // garde les 10 tests les plus récents
+if (anciens) console.log(`🧹 ${anciens} ancien(s) dossier(s) de résultats supprimé(s) (les 10 plus récents sont gardés).`);
 console.log(`\n✓ Ouvrez la page de notation : ${join(SORTIE, 'comparaison.html')}\n`);
 
 function sortir(msg) { console.error(`\n✗ ${msg}\n`); process.exit(1); }

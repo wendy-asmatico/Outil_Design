@@ -12,8 +12,12 @@ LECTURE DU CROQUIS :
 2. Lis toutes les annotations manuscrites et reprends-les fidèlement (titres,
    boutons, menus). Les traits ou faux-textes deviennent un texte réaliste en
    français, adapté au sujet. Jamais de lorem ipsum.
-3. Conventions : rectangle barré d'une croix = image ; petit rectangle = bouton
-   ou champ ; cercles alignés = icônes ou avatars ; colonnes = grille de cartes.
+3. Conventions : rectangle barré d'une croix = image ; zone hachurée = image de
+   fond ou bannière visuelle (ne dessine jamais de hachures) ; petit rectangle =
+   bouton ou champ ; rectangle arrondi avec loupe = barre de recherche ; petites
+   icônes dessinées (silhouette, panier, cœur…) = icônes de navigation ;
+   colonnes de cartes = grille de cartes ; prix ou chiffres écrits = à reprendre.
+   Si la photo montre un écran ou un fond autour de la feuille, ignore-le.
 4. Les zones coloriées ou annotées en couleur sont des indications de couleur.
 5. Respecte l'ordre vertical et horizontal des blocs du croquis.
 

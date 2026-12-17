@@ -1,6 +1,8 @@
 // Connecteur Claude (Anthropic) — appel direct à l'API REST, sans SDK,
 // pour fonctionner aussi bien dans Node que dans un Cloudflare Worker.
 
+import { erreurHttp, erreurReseau } from './erreurs.js';
+
 const URL = 'https://api.anthropic.com/v1/messages';
 
 /**
@@ -33,12 +35,9 @@ export async function appelerClaude({ apiKey, model, imageBase64, mimeType, prom
     },
     body: JSON.stringify({ model, max_tokens: maxTokens, messages }),
     signal,
-  }).catch((e) => {
-    if (e.name === 'TimeoutError' || e.name === 'AbortError') throw new Error('Claude : délai dépassé');
-    throw new Error(`Claude : connexion impossible (${e.cause?.code || e.message})`);
-  });
+  }).catch((e) => { throw erreurReseau('Claude', e); });
   const data = await rep.json().catch(() => ({}));
-  if (!rep.ok) throw new Error(`Claude ${rep.status} : ${data?.error?.message || rep.statusText}`);
+  if (!rep.ok) throw erreurHttp('Claude', rep.status, data?.error?.message || rep.statusText);
   const texte = (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
   return {
     texte,
