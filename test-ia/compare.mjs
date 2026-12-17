@@ -9,8 +9,10 @@
 //   npm run test:ia -- --modeles gratuit        (Gemini, puis OpenRouter si le quota est atteint)
 //   npm run test:ia -- --palette "#1f3a5f,#f2b134" --brief "site d'une boulangerie"
 //   npm run test:ia:simulation        (sans clé d'API, pour vérifier que tout fonctionne)
+// La page de notation s'ouvre automatiquement à la fin (option --sans-ouvrir pour l'éviter).
 
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 'node:fs';
+import { spawn } from 'node:child_process';
 import { join, dirname, extname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { construirePrompt, STYLES } from '../src/utils/prompts.js';
@@ -156,7 +158,14 @@ writeFileSync(join(SORTIE, 'resultats.json'), JSON.stringify({ date: stamp, simu
 writeFileSync(join(SORTIE, 'comparaison.html'), pageComparaison({ id: stamp, simulation: SIMULER, styles, resultats, avecImages: !!croquis.length }));
 const anciens = nettoyerResultats(10); // garde les 10 tests les plus récents
 if (anciens) console.log(`🧹 ${anciens} ancien(s) dossier(s) de résultats supprimé(s) (les 10 plus récents sont gardés).`);
-console.log(`\n✓ Ouvrez la page de notation : ${join(SORTIE, 'comparaison.html')}\n`);
+const pageNotation = join(SORTIE, 'comparaison.html');
+console.log(`\n✓ Page de notation : ${pageNotation}\n`);
+// Ouverture automatique dans le navigateur (désactivable avec --sans-ouvrir)
+if (!args.includes('--sans-ouvrir')) {
+  const cmd = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'cmd' : 'xdg-open';
+  const opts = process.platform === 'win32' ? ['/c', 'start', '', pageNotation] : [pageNotation];
+  try { spawn(cmd, opts, { stdio: 'ignore', detached: true }).on('error', () => {}).unref(); } catch {}
+}
 
 function sortir(msg) { console.error(`\n✗ ${msg}\n`); process.exit(1); }
 

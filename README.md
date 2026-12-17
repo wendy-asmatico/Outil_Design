@@ -78,7 +78,8 @@ npm run test:ia -- --styles tous                     # les 3 styles (3 fois plus
 npm run test:ia -- --palette "#1f3a5f,#f2b134" --brief "site d'une boulangerie"
 ```
 
-4. Ouvrez `test-ia/resultats/<date>/comparaison.html` dans votre navigateur, notez chaque maquette
+4. La page de notation s'ouvre automatiquement dans votre navigateur à la fin du test
+   (sinon : `test-ia/resultats/<date>/comparaison.html`). Notez chaque maquette
    (fidélité et design, de 1 à 5) **sans regarder les modèles**, puis cliquez sur « Révéler les modèles ».
 
 Modèles et chaînes disponibles : `gemini-flash`, `gemini-lite`, `openrouter-gemma`, `openrouter-auto`, `gratuit`

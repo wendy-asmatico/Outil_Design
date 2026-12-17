@@ -21,6 +21,21 @@ LECTURE DU CROQUIS :
 4. Les zones coloriées ou annotées en couleur sont des indications de couleur.
 5. Respecte l'ordre vertical et horizontal des blocs du croquis.
 
+EXIGENCES DE QUALITÉ (pour tous les styles) :
+- Le résultat doit ressembler à un site réalisé par une agence, prêt à être
+  montré à un client : jamais une page « par défaut » grise et plate.
+- Typographie choisie : au moins une police Google Fonts adaptée au sujet
+  (via <link>), titres grands et affirmés, hiérarchie nette.
+- Une vraie identité de couleur, cohérente avec le sujet et la palette.
+- La bannière principale est soignée : fond travaillé (dégradé, formes,
+  illustration SVG en rapport avec le sujet), titre accrocheur, sous-titre,
+  bouton d'action.
+- Des détails de finition : icônes SVG, badges, ombres douces, coins arrondis
+  cohérents, espacements généreux, états au survol, carte « recommandée »
+  mise en avant dans une grille d'offres.
+- Ajoute un pied de page complet (liens, contact, mentions) même s'il n'est
+  pas dessiné, sans modifier les blocs du croquis.
+
 CONTRAINTES TECHNIQUES :
 - Document HTML5 complet : commence par <!DOCTYPE html>, termine par </html>.
 - Tailwind via <script src="https://cdn.tailwindcss.com"></script>.
