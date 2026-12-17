@@ -1,12 +1,15 @@
-cat > .gitignore <<'EOF'
 node_modules/
 dist/
+
+# Clés d'API : ne jamais commiter
 .env
 .env.local
 .dev.vars
+
+# Croquis de test et résultats (peuvent contenir des projets clients)
 test-ia/croquis/*
 !test-ia/croquis/.gitkeep
 test-ia/resultats/
-.DS_Store
-EOF
 
+.DS_Store
+.quotas-locaux.json

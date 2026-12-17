@@ -14,6 +14,7 @@ const reponses = {
   geminiRequeteInvalide: () => json(400, { error: { message: 'Invalid argument' } }),
   orOk: (model) => json(200, { model, choices: [{ message: { content: PAGE }, finish_reason: 'stop' }], usage: { prompt_tokens: 10, completion_tokens: 20 } }),
   orQuota: () => json(429, { error: { message: 'Rate limit exceeded: free-models-per-day' } }),
+  geminiMinute: () => json(429, { error: { message: 'Resource exhausted: too many requests per minute.' } }),
   orPlusGratuit: () => json(404, { error: { message: 'This model is unavailable for free.' } }),
   gemini503puisOk: (() => { let n = 0; return () => (n++ === 0 ? json(503, { error: { message: 'The model is overloaded.' } }) : reponses.geminiOk()); })(),
 };
@@ -81,6 +82,27 @@ const tests = [
     const r = await generer('gratuit', params);
     assert.equal(r.modele, 'gemini-flash');
     assert.deepEqual(appels, ['gemini', 'gemini']);
+  }],
+  ['Tout bloqué « par minute » : le coup suivant retente quand même (pas d\'abandon)', async () => {
+    const { generer, etatQuotas } = await charger();
+    simuler({ gemini: 'geminiMinute', gemma: 'orQuota', auto: 'orQuota' });
+    await assert.rejects(generer('gratuit', params), /Aucune IA disponible/);
+    simuler({ gemini: 'geminiOk', gemma: 'orOk', auto: 'orOk' }); // les limites par minute sont levées
+    const r = await generer('gratuit', params);
+    assert.equal(r.modele, 'gemini-flash');
+    const g = etatQuotas().find((x) => x.id === 'gemini-flash');
+    assert.equal(g.reussites, 1);
+    assert.equal(g.refus, 1);
+  }],
+  ['Quota du jour mémorisé : message avec le délai, sans nouvel appel inutile', async () => {
+    const { generer } = await charger();
+    simuler({ gemini: 'geminiQuotaJour', gemma: 'orQuota', auto: 'orQuota' });
+    await assert.rejects(generer('gratuit', params));
+    simuler({ gemini: 'geminiOk', gemma: 'orQuota', auto: 'orQuota' });
+    appels = [];
+    // Tous en quota du jour : aucun nouvel appel, message avec le délai
+    await assert.rejects(generer('gratuit', params), /de nouveau disponible dans/);
+    assert.ok(!appels.includes('gemini'));
   }],
   ['Requête invalide chez Gemini : pas de bascule, l\'erreur remonte', async () => {
     const { generer } = await charger();

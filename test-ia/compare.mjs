@@ -19,6 +19,8 @@ import { construirePrompt, STYLES } from '../src/utils/prompts.js';
 import { nettoyerHtml } from '../src/utils/sanitize.js';
 import { MODELES, CHAINES, generer, cleDisponible, nomDe } from '../server/providers/index.js';
 import { nettoyerResultats } from './nettoyer.mjs';
+import * as providers from '../server/providers/index.js';
+import { chargerEtat, sauverEtat } from '../server/persistance-locale.js';
 
 const ICI = dirname(fileURLToPath(import.meta.url));
 const RACINE = join(ICI, '..');
@@ -94,6 +96,7 @@ mkdirSync(join(SORTIE, 'croquis'), { recursive: true });
 const liste = croquis.length ? croquis : ['(exemple simulé)'];
 console.log(`\n${liste.length} croquis × ${styles.length} style(s) × ${modeles.length} modèle(s) = ${liste.length * styles.length * modeles.length} maquettes${SIMULER ? ' (simulation)' : ''}\n`);
 
+if (!SIMULER) chargerEtat(providers); // reprend les quotas déjà consommés aujourd'hui (partagé avec l'interface)
 const LETTRES = 'ABCDEFGH';
 const melanger = (t) => t.map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
 const resultats = [];
@@ -154,6 +157,7 @@ const nbReplis = resultats.filter((x) => x.replis?.length).length;
 if (nbReplis) console.log(`↪ ${nbReplis} maquette(s) générée(s) après bascule vers une IA de secours.`);
 console.table(lignes);
 
+if (!SIMULER) sauverEtat(providers);
 writeFileSync(join(SORTIE, 'resultats.json'), JSON.stringify({ date: stamp, simulation: SIMULER, palette, brief, styles, modeles, resultats }, null, 2));
 writeFileSync(join(SORTIE, 'comparaison.html'), pageComparaison({ id: stamp, simulation: SIMULER, styles, resultats, avecImages: !!croquis.length }));
 const anciens = nettoyerResultats(10); // garde les 10 tests les plus récents

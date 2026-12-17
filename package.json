@@ -5,16 +5,25 @@
   "type": "module",
   "description": "Outil interne Sketch-to-UI : photo d'un croquis -> 3 maquettes de site (Classique, Alternatif, Original)",
   "scripts": {
+    "dev": "vite",
+    "dev:simulation": "SIMULATION=1 vite",
+    "build": "vite build",
+    "preview": "vite preview",
     "test:ia": "node test-ia/compare.mjs",
     "test:ia:simulation": "node test-ia/compare.mjs --simuler",
     "test:repli": "node test-ia/test-repli.mjs",
-    "test:ia:nettoyer": "node test-ia/nettoyer.mjs",
-    "gemini:modeles": "node test-ia/modeles-gemini.mjs"
+    "test:ia:nettoyer": "node test-ia/nettoyer.mjs"
   },
   "engines": {
     "node": ">=18"
   },
   "devDependencies": {
-    "sharp": "^0.35.6"
+    "@vitejs/plugin-react": "^6.3.1",
+    "sharp": "^0.35.6",
+    "vite": "^8.4.4"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }

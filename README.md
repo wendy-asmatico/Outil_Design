@@ -8,13 +8,52 @@ Voir le cahier des charges V2 pour le détail du projet.
 ## Avancement
 
 - [x] **Chantier A — Test comparatif des IA** (dossier `test-ia/`), solution 100 % gratuite avec bascule Gemini → OpenRouter
-- [ ] Chantier B — Interface (Vite + React)
+- [x] **Chantier B — Interface** (Vite + React) : `npm run dev`
 - [ ] Chantier C — Déploiement (Cloudflare Pages + Workers + Access)
+
+## Lancer l'interface (chantier B)
+
+```bash
+npm install                 # une seule fois (React, Vite…)
+npm run dev                 # ouvre http://localhost:5173 avec les vraies IA (clés du .env)
+npm run dev:simulation      # même interface, sans IA ni quota (maquettes factices)
+```
+
+Dans l'interface : importez la photo du croquis (glisser-déposer, clic ou Cmd + V), choisissez le type de site,
+l'ambiance, les couleurs et le brief : **ces choix sont ajoutés au prompt envoyé à l'IA**. Cliquez sur
+« Forger » : chaque style choisi coûte 1 requête. Ensuite : onglets par style, tailles d'écran, ajustement par
+consigne écrite, « Refaire ce style », copie ou téléchargement du HTML.
+
+Pages de l'interface (menu en haut) :
+- **La Forge** : l'outil. « Retoucher la photo » permet de recadrer, redresser, éclaircir et contraster la photo avant l'envoi.
+- **Guide du croquis** : les conventions que l'IA reconnaît et les règles d'un bon wireframe.
+- **Quotas** : requêtes gratuites utilisées et restantes aujourd'hui, IA bloquées et heure de remise à zéro.
+  L'indicateur en haut à droite résume le nombre de requêtes restantes. Les limites sont des estimations,
+  réglables dans `.env` (`QUOTA_GEMINI_FLASH`, `QUOTA_GEMINI_LITE`, `QUOTA_OPENROUTER`). Les compteurs sont gardés
+  dans `.quotas-locaux.json` (ignoré par Git), partagé entre l'interface et `npm run test:ia`.
+
+Les trois styles partent à 1,5 s d'intervalle pour ne pas déclencher les limites « par minute » des paliers gratuits.
+
+L'API `/api/generate` est servie par Vite en développement (`vite.config.js`) et par une fonction Cloudflare
+en production (`functions/api/generate.js`) ; les deux utilisent le même code (`server/generer.js`).
+Les clés restent côté serveur, jamais dans le navigateur.
 
 ## Structure
 
 ```
-src/utils/prompts.js      # prompt de base, palette, 3 styles, ajustement (partagé test + appli)
+index.html, src/main.jsx  # point d'entrée de l'interface
+src/App.jsx               # état de l'appli : photo, options, 3 générations en parallèle
+src/pages/                # Forge (l'outil), Guide (bon croquis), Quotas (suivi)
+src/components/           # ImageUploader, PhotoEditor, OptionsPanel, PalettePicker, ForgeLoader (animation), PreviewGallery
+src/useQuotas.js          # lecture régulière de /api/quotas (indicateur en haut)
+server/quotas.js          # calcul des quotas restants (estimation)
+server/persistance-locale.js # sauvegarde locale des compteurs (.quotas-locaux.json)
+src/utils/imageProcessor.js # préparation de la photo (Canvas, couleurs conservées)
+src/utils/api.js          # appel de /api/generate
+server/generer.js         # traitement d'une demande (validation, prompt, chaîne d'IA, nettoyage)
+functions/api/generate.js # fonction Cloudflare (production)
+vite.config.js            # serveur de dev + API locale
+src/utils/prompts.js      # prompt de base, palette, 3 styles, type de site, ambiances, ajustement
 src/utils/sanitize.js     # extraction du HTML + garde-fou images externes
 server/providers/         # connecteurs Gemini, OpenRouter, Claude (même interface) + chaîne de repli
 test-ia/compare.mjs       # script du test comparatif à l'aveugle

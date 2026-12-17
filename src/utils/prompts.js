@@ -44,7 +44,25 @@ CONTRAINTES TECHNIQUES :
   emplacement d'image du croquis devient une illustration simple en SVG inline
   ou un bloc en dégradé CSS, aux couleurs de la palette et au bon format,
   évoquant le sujet (formes simples ou motifs abstraits).
-- Responsive (classes sm:, md:, lg:), micro-interactions sobres au survol.
+- RESPONSIVE EN 3 TAILLES (la page sera vue sur téléphone 390 px, tablette
+  768 px et ordinateur 1440 px) :
+  · ajoute <meta name="viewport" content="width=device-width, initial-scale=1"> ;
+  · MOBILE = classes sans préfixe ; TABLETTE = préfixe md: (dès 768 px) ;
+    ORDINATEUR = préfixe lg: (dès 1024 px). Ex. grid-cols-1 md:grid-cols-2
+    lg:grid-cols-3, text-3xl md:text-5xl lg:text-6xl, px-5 md:px-8 lg:px-12 ;
+  · aucune largeur ou hauteur fixe en pixels sur les blocs, pas de
+    position absolue pour la mise en page, images et SVG en w-full ;
+  · MOBILE : une seule colonne, menu replié en icône « burger » (aucun
+    JavaScript : un élément <details> suffit), barre de recherche sous le logo
+    ou en icône, boutons et liens d'au moins 44 px de haut ;
+  · TABLETTE : 2 colonnes au maximum pour les grilles de cartes (une 3e carte
+    passe en dessous, centrée ou en pleine largeur) ; bannière avec texte et
+    visuel l'un au-dessus de l'autre ou côte à côte s'il y a la place ; menu
+    complet seulement s'il tient sur une ligne, sinon burger ; titres de taille
+    intermédiaire ; marges latérales confortables ;
+  · ORDINATEUR : disposition complète du croquis (toutes les colonnes) ;
+  · aucun débordement horizontal à aucune taille.
+- Micro-interactions sobres au survol.
 - RETOUR : uniquement le code HTML brut, sans explication ni bloc markdown.`;
 
 export const STYLES = {
@@ -87,14 +105,65 @@ mais aucune autre couleur. Garde un contraste de texte lisible. Dose ces
 couleurs selon la direction artistique demandée.`;
 }
 
-/** Prompt complet pour un style donné. */
-export function construirePrompt({ style = 'classique', palette = [], brief = '' } = {}) {
+/** Choix proposés dans l'interface (influencent le prompt). */
+export const TYPES_SITE = [
+  { id: '', nom: 'À déduire du croquis' },
+  { id: 'vitrine', nom: 'Site vitrine / présentation' },
+  { id: 'e-commerce', nom: 'Boutique en ligne' },
+  { id: 'service', nom: 'Prestation de service / abonnement' },
+  { id: 'restaurant', nom: 'Restaurant / café' },
+  { id: 'portfolio', nom: 'Portfolio / artiste' },
+  { id: 'saas', nom: 'Logiciel / application (SaaS)' },
+  { id: 'association', nom: 'Association / collectivité' },
+  { id: 'evenement', nom: 'Événement' },
+];
+
+/** Ambiances proposées et leur traduction visuelle (envoyée à l'IA). */
+export const AMBIANCES_DETAILS = {
+  Chaleureuse: 'tons chauds (terracotta, ocre, crème), coins arrondis, typographie ronde et accueillante, textes au ton amical',
+  Minimaliste: 'beaucoup de blanc, 1 couleur d\'accent au maximum, typographie fine, peu d\'éléments, grilles très aérées',
+  'Élégante': 'serif raffinée pour les titres, tons sobres (noir, ivoire, doré discret), filets fins, grands espacements',
+  Luxe: 'fond sombre ou ivoire, accents dorés, serif haute couture, majuscules espacées, images plein cadre',
+  Ludique: 'couleurs vives et variées, formes arrondies et décalées, illustrations amusantes, typographie ronde et épaisse',
+  Nature: 'verts, beiges et bruns, formes organiques, motifs de feuilles en SVG, typographie douce',
+  Tech: 'fond sombre ou bleu nuit, accents néon ou électriques, typographie géométrique, grilles et lignes fines, effets de profondeur',
+  Dynamique: 'contrastes forts, diagonales, typographie grasse et condensée, couleurs énergiques, sections rythmées',
+  Douce: 'pastels, dégradés légers, coins très arrondis, ombres très douces, typographie légère',
+  Sérieuse: 'bleus profonds et gris, grille stricte, typographie sobre, chiffres et preuves mis en avant',
+  Rétro: 'couleurs passées (moutarde, rouille, vert sauge), typographie d\'affiche, textures de papier, badges',
+  Moderne: 'sans-serif contemporaine, aplats francs, cartes nettes, grands visuels, micro-détails soignés',
+  Artisanale: 'tons naturels et papier kraft, typographie manuscrite pour les accents, illustrations au trait, esprit fait main',
+  Artistique: 'compositions libres et asymétriques, couleurs audacieuses ou inattendues, typographie expressive, touches peintes ou dessinées en SVG, esprit galerie ou atelier d\'artiste',
+  'Bohème': 'tons terreux et rosés, motifs ethniques légers, typographie script en accent, formes libres',
+  Industrielle: 'gris béton, noir, acier, accent orange ou jaune, typographie condensée, structure en blocs',
+  Futuriste: 'fond très sombre, dégradés violets ou cyan, formes géométriques, effets de verre, typographie large et espacée',
+  Zen: 'beaucoup d\'espace, tons neutres et verts pâles, formes rondes, typographie légère, rythme calme',
+  Festive: 'couleurs éclatantes, confettis ou formes graphiques en SVG, typographie expressive, ton enthousiaste',
+  Sportive: 'couleurs vives et contrastées, typographie italique ou condensée grasse, diagonales, chiffres de performance',
+  Enfantine: 'couleurs primaires douces, formes très rondes, illustrations naïves en SVG, typographie ronde et grande',
+  Professionnelle: 'palette sobre, mise en page claire, typographie neutre, logos de confiance et témoignages en avant',
+};
+export const AMBIANCES = Object.keys(AMBIANCES_DETAILS);
+
+function blocContexte({ typeSite = '', ambiances = [], brief = '' } = {}) {
+  const lignes = [];
+  const t = TYPES_SITE.find((x) => x.id === typeSite);
+  if (t && t.id) lignes.push(`Type de site : ${t.nom}. Adapte les contenus, les appels à l'action et les sections à ce type de site.`);
+  const a = ambiances.filter((x) => AMBIANCES.includes(x));
+  if (a.length) {
+    lignes.push(`Ambiance souhaitée : ${a.join(', ')}. Traduis-la dans la typographie, les couleurs, les formes et le ton des textes, à la manière de la direction artistique demandée :`);
+    a.forEach((x) => lignes.push(`- ${x} : ${AMBIANCES_DETAILS[x]}.`));
+    lignes.push('Si une palette est imposée, elle reste prioritaire sur les couleurs suggérées par l\'ambiance.');
+  }
+  lignes.push(brief.trim() ? `Brief du projet : ${brief.trim().slice(0, 1500)}` : 'Pas de brief : déduis le sujet du croquis ou choisis un sujet plausible.');
+  return lignes.join('\n');
+}
+
+/** Prompt complet pour un style donné, enrichi des choix faits dans l'interface. */
+export function construirePrompt({ style = 'classique', palette = [], brief = '', typeSite = '', ambiances = [] } = {}) {
   const s = STYLES[style];
   if (!s) throw new Error(`Style inconnu : ${style}`);
-  const b = brief.trim()
-    ? `Brief du projet : ${brief.trim()}`
-    : 'Pas de brief : déduis le sujet du croquis ou choisis un sujet plausible.';
-  return [BASE_PROMPT, blocPalette(palette), s.consigne, b].join('\n\n');
+  return [BASE_PROMPT, blocPalette(palette), s.consigne, blocContexte({ typeSite, ambiances, brief })].join('\n\n');
 }
 
 /** Consigne d'ajustement d'une maquette existante. */
